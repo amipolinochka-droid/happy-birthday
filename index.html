@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Happy Birthday Kavi 💘</title>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      font-family: "Comic Sans MS", "Trebuchet MS", sans-serif;
+      background: linear-gradient(180deg, #ffb6d5, #ffd1e8);
+      user-select: none;
+    }
+
+    #gameCanvas {
+      display: block;
+      background: transparent;
+    }
+
+    #ui {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      background: rgba(255, 255, 255, 0.75);
+      padding: 10px 14px;
+      border-radius: 14px;
+      font-size: 18px;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.15);
+    }
+
+    #ui b {
+      color: #ff2d7a;
+    }
+
+    #popup {
+      position: absolute;
+      top: 70px;
+      left: 12px;
+      background: rgba(255, 255, 255, 0.75);
+      padding: 10px 14px;
+      border-radius: 14px;
+      font-size: 16px;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.12);
+      opacity: 0;
+      transform: translateY(-10px);
+      transition: all 0.4s ease;
+      max-width: 320px;
+    }
+
+    #popup.show {
+      opacity: 1;
+      transform: translateY(0px);
+    }
+
+    #startScreen {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      background: rgba(255, 182, 213, 0.65);
+      backdrop-filter: blur(5px);
+      padding: 20px;
+    }
+
+    #startScreen h1 {
+      font-size: 44px;
+      margin: 0;
+      color: #ff2d7a;
+      text-shadow: 0 2px 0 rgba(255,255,255,0.8);
+    }
+
+    #startScreen p {
+      font-size: 18px;
+      max-width: 500px;
+      margin-top: 12px;
+      color: #5a0030;
+    }
+
+    button {
+      margin-top: 20px;
+      padding: 14px 22px;
+      font-size: 18px;
+      border: none;
+      border-radius: 18px;
+      cursor: pointer;
+      background: #ff2d7a;
+      color: white;
+      box-shadow: 0 8px 18px rgba(0,0,0,0.2);
+      transition: transform 0.15s ease;
+    }
+
+    button:hover {
+      transform: scale(1.05);
+    }
+
+    #winScreen {
+      position: absolute;
+      inset: 0;
+      display: none;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      background: rgba(255, 182, 213, 0.7);
+      backdrop-filter: blur(6px);
+      padding: 20px;
+    }
+
+    #winScreen h2 {
+      font-size: 40px;
+      color: #ff2d7a;
+      margin: 0;
+    }
+
+    #winScreen p {
+      font-size: 18px;
+      max-width: 520px;
+      color: #5a0030;
+      margin-top: 10px;
+    }
+
+    #smallHint {
+      font-size: 14px;
+      margin-top: 10px;
+      opacity: 0.8;
+    }
+  </style>
+</head>
+<body>
+
+  <canvas id="gameCanvas"></canvas>
+
+  <div id="ui">
+    💘 Hearts shot: <b><span id="score">0</span>/25</b><br>
+    🎯 Misses: <b><span id="misses">0</span></b>
+  </div>
+
+  <div id="popup"></div>
+
+  <div id="startScreen">
+    <h1>Happy Birthday Kavi 💗</h1>
+    <p>
+      Your Polinka keeps lovingly throwing hearts at you!<br><br>
+      You are Cupid 💘. Shoot <b>25 hearts</b> with your arrows to unlock your secret reward 💌
+    </p>
+    <button id="startBtn">Start the game 💘</button>
+    <div id="smallHint">Move with your mouse • Click to shoot</div>
+  </div>
+
+  <div id="winScreen">
+    <h2>You did it, Cupid Kavi 💘</h2>
+    <p>
+      You shot exactly <b>25 hearts</b>...<br>
+      which means Polinka has a secret letter for you 💌
+    </p>
+    <button id="letterBtn">Open the letter 💌</button>
+  </div>
+
+<script>
+  const canvas = document.getElementById("gameCanvas");
+  const ctx = canvas.getContext("2d");
+
+  const scoreEl = document.getElementById("score");
+  const missesEl = document.getElementById("misses");
+  const popupEl = document.getElementById("popup");
+
+  const startScreen = document.getElementById("startScreen");
+  const winScreen = document.getElementById("winScreen");
+  const startBtn = document.getElementById("startBtn");
+  const letterBtn = document.getElementById("letterBtn");
+
+  let W, H;
+
+  function resize() {
+    W = canvas.width = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  let gameStarted = false;
+  let score = 0;
+  let misses = 0;
+
+  const targetScore = 25;
+
+  const cupid = {
+    x: W / 2,
+    y: H - 90,
+    size: 50
+  };
+
+  const polinka = {
+    x: W / 2,
+    y: 100,
+    size: 55,
+    speed: 2.2,
+    dir: 1
+  };
+
+  const arrows = [];
+  const hearts = [];
+
+  function randomBetween(min, max) {
+    return Math.random() * (max - min) + min;
+  }
+
+  function showPopup(text) {
+    popupEl.textContent = text;
+    popupEl.classList.add("show");
+
+    clearTimeout(showPopup.timeout);
+    showPopup.timeout = setTimeout(() => {
+      popupEl.classList.remove("show");
+    }, 1500);
+  }
+
+  // ---- HIT SOUND (WebAudio, no external file needed) ----
+  let audioCtx = null;
+
+  function playHitSound() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(850, audioCtx.currentTime);
+
+    gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.12);
+
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.12);
+  }
+
+  const hitMessages = [
+    "Direct hit! 💘",
+    "Cupid Kavi never misses with his pickup lines 😤💗",
+    "Polinka is proud of you 😚💕",
+    "That heart was DESTROYED by love 😭💘",
+    "Perfect shot 😚💞",
+    "Polinka sends more love 💗✨"
+  ];
+
+  const missMessages = [
+    "Oops 😭 try again!",
+    "That heart escaped 💔",
+    "Not today Cupid 😚",
+    "Aim better, handsome 💘",
+    "Polinka is teasing you 😆💗"
+  ];
+
+  const spawnMessages = [
+    "Polinka sent you love 💗",
+    "A heart is falling... shoot it 💘",
+    "Incoming heart attack 💗💗💗",
+    "Polinka loves you too much 😭💕"
+  ];
+
+  function spawnHeart() {
+    hearts.push({
+      x: polinka.x,
+      y: polinka.y + 40,
+      speed: randomBetween(1.5, 3.2),
+      size: randomBetween(24, 34)
+    });
+
+    if (Math.random() < 0.35) {
+      showPopup(spawnMessages[Math.floor(Math.random() * spawnMessages.length)]);
+    }
+  }
+
+  let heartTimer = 0;
+
+  function shootArrow() {
+    arrows.push({
+      x: cupid.x,
+      y: cupid.y,
+      speed: 8,
+      size: 10
+    });
+  }
+
+  function drawTextEmoji(text, x, y, size) {
+    ctx.font = `${size}px Arial`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, x, y);
+  }
+
+  function drawCupid() {
+    drawTextEmoji("💘", cupid.x, cupid.y, 52);
+    drawTextEmoji("🪽", cupid.x - 28, cupid.y + 5, 40);
+    drawTextEmoji("🪽", cupid.x + 28, cupid.y + 5, 40);
+  }
+
+  function drawPolinka() {
+    drawTextEmoji("👧🏻", polinka.x, polinka.y, 52);
+  }
+
+  function drawArrow(a) {
+    ctx.font = "26px Arial";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("🏹", a.x, a.y);
+  }
+
+  function drawHeart(h) {
+    ctx.font = `${h.size}px Arial`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("💗", h.x, h.y);
+  }
+
+  function update() {
+    if (!gameStarted) return;
+
+    ctx.clearRect(0, 0, W, H);
+
+    // Move Polinka
+    polinka.x += polinka.speed * polinka.dir;
+    if (polinka.x > W - 80) polinka.dir = -1;
+    if (polinka.x < 80) polinka.dir = 1;
+
+    drawPolinka();
+    drawCupid();
+
+    // Heart spawning timer
+    heartTimer++;
+    if (heartTimer > 50) {
+      spawnHeart();
+      heartTimer = 0;
+    }
+
+    // Update hearts
+    for (let i = hearts.length - 1; i >= 0; i--) {
+      hearts[i].y += hearts[i].speed;
+      drawHeart(hearts[i]);
+
+      if (hearts[i].y > H + 40) {
+        hearts.splice(i, 1);
+        misses++;
+        missesEl.textContent = misses;
+
+        if (Math.random() < 0.55) {
+          showPopup(missMessages[Math.floor(Math.random() * missMessages.length)]);
+        }
+      }
+    }
+
+    // Update arrows
+    for (let i = arrows.length - 1; i >= 0; i--) {
+      arrows[i].y -= arrows[i].speed;
+      drawArrow(arrows[i]);
+
+      if (arrows[i].y < -40) {
+        arrows.splice(i, 1);
+      }
+    }
+
+    // Collision detection (arrow hits heart)
+    for (let a = arrows.length - 1; a >= 0; a--) {
+      for (let h = hearts.length - 1; h >= 0; h--) {
+        const dx = arrows[a].x - hearts[h].x;
+        const dy = arrows[a].y - hearts[h].y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+
+        if (dist < 35) {
+          arrows.splice(a, 1);
+          hearts.splice(h, 1);
+
+          score++;
+          scoreEl.textContent = score;
+
+          playHitSound();
+          showPopup(hitMessages[Math.floor(Math.random() * hitMessages.length)]);
+
+          if (score >= targetScore) {
+            endGame();
+          }
+          break;
+        }
+      }
+    }
+
+    requestAnimationFrame(update);
+  }
+
+  function endGame() {
+    gameStarted = false;
+    winScreen.style.display = "flex";
+    showPopup("You unlocked Polinka’s letter 💌");
+  }
+
+  // Mouse movement controls Cupid
+  window.addEventListener("mousemove", (e) => {
+    cupid.x = e.clientX;
+  });
+
+  // Click to shoot
+  window.addEventListener("click", () => {
+    if (!gameStarted) return;
+    shootArrow();
+  });
+
+  startBtn.addEventListener("click", () => {
+    startScreen.style.display = "none";
+    gameStarted = true;
+    showPopup("Go go Cupid Kavi 💘");
+    update();
+  });
+
+  letterBtn.addEventListener("click", () => {
+    window.location.href = "letter.html";
+  });
+</script>
+
+</body>
+</html>
